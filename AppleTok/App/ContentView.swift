@@ -73,34 +73,58 @@ struct ContentView: View {
     @AppStorage("appleTokDesign") private var designName = AppDesign.tiktok.rawValue
     @State private var selectedTab: AppTab = .home
 
-    private var design: AppDesign {
-        AppDesign(rawValue: designName) ?? .tiktok
-    }
+    private var design: AppDesign { AppDesign(rawValue: designName) ?? .tiktok }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
-            NavigationStack { HomeView() }
-                .tabItem { Label("Главная", systemImage: "house.fill") }
-                .tag(AppTab.home)
+        VStack(spacing: 0) {
+            Group {
+                switch selectedTab {
+                case .home: HomeView()
+                case .search: SearchView()
+                case .create: CreateView()
+                case .inbox: InboxView()
+                case .profile: NavigationStack { ProfileView() }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            NavigationStack { SearchView() }
-                .tabItem { Label("Поиск", systemImage: "magnifyingglass") }
-                .tag(AppTab.search)
-
-            NavigationStack { CreateView() }
-                .tabItem { Label("Создать", systemImage: "plus.app") }
-                .tag(AppTab.create)
-
-            NavigationStack { InboxView() }
-                .tabItem { Label("Входящие", systemImage: "tray") }
-                .tag(AppTab.inbox)
-
-            NavigationStack { ProfileView() }
-                .tabItem { Label("Профиль", systemImage: "person.crop.circle") }
-                .tag(AppTab.profile)
+            HStack(spacing: 0) {
+                tabButton(.home, title: "Главная", symbol: "house.fill")
+                tabButton(.search, title: "Поиск", symbol: "magnifyingglass")
+                Button { selectedTab = .create } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 21, weight: .bold))
+                        .foregroundStyle(.black)
+                        .frame(width: 46, height: 34)
+                        .background(LinearGradient(colors: [Color.white, Color.white.opacity(0.82)], startPoint: .top, endPoint: .bottom))
+                        .clipShape(RoundedRectangle(cornerRadius: 11))
+                        .frame(maxWidth: .infinity)
+                }
+                tabButton(.inbox, title: "Входящие", symbol: "paperplane")
+                tabButton(.profile, title: "Профиль", symbol: "person.crop.circle")
+            }
+            .padding(.top, 10)
+            .padding(.bottom, 5)
+            .background(.ultraThinMaterial)
+            .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.10)).frame(height: 0.5) }
+            .preferredColorScheme(.dark)
         }
+        .background(Color(red: 0.035, green: 0.04, blue: 0.055).ignoresSafeArea())
         .tint(design.accent)
-        .preferredColorScheme(design.colorScheme)
+        .preferredColorScheme(design.colorScheme ?? .dark)
+    }
+
+    private func tabButton(_ tab: AppTab, title: String, symbol: String) -> some View {
+        Button { selectedTab = tab } label: {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 19, weight: selectedTab == tab ? .semibold : .regular))
+                Text(title).font(.system(size: 9, weight: selectedTab == tab ? .semibold : .medium))
+            }
+            .foregroundStyle(selectedTab == tab ? Color.white : Color.white.opacity(0.48))
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -290,24 +314,51 @@ private struct SearchView: View {
     private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 44))
-                .foregroundStyle(accent)
-            Text("Поиск AppleTok")
-                .font(.title2.bold())
-            TextField("Видео и пользователи", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .padding(.horizontal)
-            Text("Поиск станет доступен после подключения каталога контента.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
+        VStack(alignment: .leading, spacing: 22) {
+            HStack {
+                Text("Обзор").font(.system(size: 32, weight: .bold, design: .rounded))
+                Spacer()
+                Image(systemName: "slider.horizontal.3")
+                    .font(.title3).padding(11)
+                    .background(Color.white.opacity(0.08), in: Circle())
+            }
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.55))
+                TextField("Поиск видео и авторов", text: $query)
+                    .tint(accent).foregroundStyle(.white)
+            }
+            .padding(15)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
+            Text("Популярное сейчас").font(.title3.bold())
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                discoveryTile("Тренды", symbol: "flame.fill", color: .orange)
+                discoveryTile("Музыка", symbol: "music.note", color: .pink)
+                discoveryTile("Игры", symbol: "gamecontroller.fill", color: .purple)
+                discoveryTile("Технологии", symbol: "sparkles", color: .cyan)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Скоро в AppleTok").font(.headline)
+                Text("Поиск по авторам, хештегам и видео появится после подключения каталога публикаций.")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.55))
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
             Spacer()
         }
-        .padding(.top, 36)
-        .navigationTitle("Поиск")
+        .padding(.horizontal, 18).padding(.top, 18)
+        .foregroundStyle(.white)
+        .background(Color(red: 0.035, green: 0.04, blue: 0.055).ignoresSafeArea())
+    }
+
+    private func discoveryTile(_ title: String, symbol: String, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.title2).foregroundStyle(color)
+            Text(title).font(.subheadline.bold())
+            Spacer(minLength: 0)
+        }
+        .padding(15).frame(maxWidth: .infinity)
+        .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
     }
 }
 
@@ -319,125 +370,100 @@ private struct CreateView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var savedMessage = false
-
     private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
 
     var body: some View {
-        VStack(spacing: 18) {
-            if let videoURL {
-                VideoPlayer(player: AVPlayer(url: videoURL))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 360)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .padding(.horizontal)
-            } else {
-                Image(systemName: "video.badge.plus")
-                    .font(.system(size: 64))
-                    .foregroundStyle(accent)
-                    .frame(height: 180)
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                Text("Новая публикация")
+                    .font(.system(size: 31, weight: .bold, design: .rounded))
+                Text("Поделись моментом с миром.")
+                    .foregroundStyle(.white.opacity(0.55))
 
-            Text("Создать публикацию")
-                .font(.title2.bold())
-
-            PhotosPicker(selection: $selectedItem, matching: .videos, photoLibrary: .shared()) {
-                Label(videoURL == nil ? "Выбрать видео из галереи" : "Выбрать другое видео",
-                      systemImage: "photo.on.rectangle.angled")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding()
-                    .background(accent)
-                    .foregroundStyle(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-            }
-            .padding(.horizontal)
-
-            if isLoading {
-                ProgressView("Импортируем видео…")
-            }
-
-            if videoURL != nil {
-                TextField("Описание видео", text: $caption, axis: .vertical)
-                    .textFieldStyle(.roundedBorder)
-                    .lineLimit(2...4)
-                    .padding(.horizontal)
-
-                Label("Видео скопировано в папку AppleTokVideos на устройстве.",
-                      systemImage: "checkmark.circle.fill")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal)
-
-                if savedMessage {
-                    Text("Видео подготовлено в AppleTok. Публикация в интернете пока не подключена.")
-                        .font(.footnote)
-                        .foregroundStyle(.green)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
+                Group {
+                    if let videoURL {
+                        VideoPlayer(player: AVPlayer(url: videoURL))
+                            .frame(height: 390)
+                            .clipShape(RoundedRectangle(cornerRadius: 22))
+                    } else {
+                        VStack(spacing: 14) {
+                            Image(systemName: "video.badge.plus")
+                                .font(.system(size: 48, weight: .light))
+                            Text("Выбери видео из галереи")
+                                .font(.headline)
+                            Text("MP4, MOV и другие поддерживаемые форматы")
+                                .font(.caption).foregroundStyle(.white.opacity(0.48))
+                        }
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(maxWidth: .infinity).frame(height: 260)
+                        .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 22))
+                        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [6])))
+                    }
                 }
 
-                Button {
-                    savedMessage = true
-                } label: {
-                    Text("Сохранить")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(accent)
+                PhotosPicker(selection: $selectedItem, matching: .videos, photoLibrary: .shared()) {
+                    Label(videoURL == nil ? "Выбрать видео" : "Заменить видео", systemImage: "photo.on.rectangle.angled")
+                        .font(.headline).frame(maxWidth: .infinity).padding(16)
+                        .background(accent, in: RoundedRectangle(cornerRadius: 15))
                         .foregroundStyle(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
-                .padding(.horizontal)
-            }
 
-            if let errorMessage {
-                Text(errorMessage)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .padding(.horizontal)
+                if isLoading { ProgressView("Импортируем видео…").tint(accent) }
+                if videoURL != nil {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("Описание").font(.headline)
+                        TextField("Добавь подпись к видео…", text: $caption, axis: .vertical)
+                            .lineLimit(3...5).padding(14)
+                            .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                            .foregroundStyle(.white)
+                    }
+                    Button { savedMessage = true } label: {
+                        Text("Сохранить черновик")
+                            .font(.headline).frame(maxWidth: .infinity).padding(16)
+                            .background(Color.white, in: RoundedRectangle(cornerRadius: 15))
+                            .foregroundStyle(.black)
+                    }
+                    if savedMessage {
+                        Text("Видео подготовлено локально. Онлайн-публикация ещё не подключена.")
+                            .font(.footnote).foregroundStyle(.green)
+                    }
+                }
+                if let errorMessage {
+                    Text(errorMessage).font(.footnote).foregroundStyle(.red)
+                }
             }
-
-            Spacer()
+            .padding(18)
         }
-        .padding(.top, 24)
-        .navigationTitle("Создать")
+        .foregroundStyle(.white)
+        .background(Color(red: 0.035, green: 0.04, blue: 0.055).ignoresSafeArea())
         .task(id: selectedItem) {
             guard let selectedItem else { return }
-            isLoading = true
-            errorMessage = nil
-            savedMessage = false
+            isLoading = true; errorMessage = nil; savedMessage = false
             defer { isLoading = false }
             do {
                 if let imported = try await selectedItem.loadTransferable(type: PickedVideoFile.self) {
                     videoURL = imported.url
-                } else {
-                    errorMessage = "Не удалось получить видео из галереи."
-                }
-            } catch {
-                errorMessage = "Ошибка импорта видео: \\(error.localizedDescription)"
-            }
+                } else { errorMessage = "Не удалось получить видео из галереи." }
+            } catch { errorMessage = "Ошибка импорта видео: \\(error.localizedDescription)" }
         }
     }
 }
 
 private struct InboxView: View {
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 15) {
             Spacer()
-            Image(systemName: "tray")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
-            Text("Пока нет уведомлений")
-                .font(.title3.bold())
-            Text("Новые уведомления будут отображаться здесь.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
+            Image(systemName: "paperplane.circle.fill")
+                .font(.system(size: 66, weight: .ultraLight)).foregroundStyle(.white.opacity(0.85))
+            Text("Всё спокойно").font(.system(size: 26, weight: .bold, design: .rounded))
+            Text("Когда появятся новые сообщения и уведомления, они будут здесь.")
+                .font(.subheadline).foregroundStyle(.white.opacity(0.5))
+                .multilineTextAlignment(.center).padding(.horizontal, 36)
             Spacer()
         }
         .frame(maxWidth: .infinity)
-        .navigationTitle("Входящие")
+        .foregroundStyle(.white)
+        .background(Color(red: 0.035, green: 0.04, blue: 0.055).ignoresSafeArea())
     }
 }
 
@@ -446,41 +472,83 @@ private struct ProfileView: View {
     private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
 
     var body: some View {
-        List {
-            Section {
-                HStack(spacing: 14) {
-                    Image(systemName: "person.crop.circle.fill")
-                        .font(.system(size: 58))
-                        .foregroundStyle(accent)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Мой профиль").font(.title3.bold())
-                        Text("@username").foregroundStyle(.secondary)
+        ScrollView {
+            VStack(spacing: 20) {
+                HStack {
+                    Text("Профиль").font(.system(size: 30, weight: .bold, design: .rounded))
+                    Spacer()
+                    NavigationLink { AppleTokSettingsView() } label: {
+                        Image(systemName: "gearshape.fill").font(.title3)
+                            .foregroundStyle(.white).padding(12)
+                            .background(Color.white.opacity(0.08), in: Circle())
                     }
                 }
-                .padding(.vertical, 8)
-            }
-
-            Section("Профиль") {
-                Label("Публикации", systemImage: "square.grid.3x3")
-                Label("Подписчики", systemImage: "person.2")
-                Label("Понравившиеся", systemImage: "heart")
-            }
-
-            Section("Приложение") {
-                NavigationLink {
-                    AppleTokSettingsView()
-                } label: {
-                    Label("Настройки AppleTok", systemImage: "slider.horizontal.3")
+                HStack(spacing: 15) {
+                    ZStack {
+                        Circle().fill(LinearGradient(colors: [accent, accent.opacity(0.35)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        Image(systemName: "person.fill").font(.system(size: 35)).foregroundStyle(.white)
+                    }
+                    .frame(width: 76, height: 76)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Мой профиль").font(.title3.bold())
+                        Text("@username").font(.subheadline).foregroundStyle(.white.opacity(0.5))
+                        Text("Редактировать профиль").font(.caption.bold()).foregroundStyle(accent)
+                    }
+                    Spacer()
                 }
-
-                NavigationLink {
-                    TikTokSettingsView()
-                } label: {
-                    Label("Настройки TikTok", systemImage: "music.note")
+                HStack {
+                    profileStat("0", label: "Публикации")
+                    profileStat("0", label: "Подписчики")
+                    profileStat("0", label: "Подписки")
                 }
+                .padding(.vertical, 16)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+                HStack(spacing: 0) {
+                    Label("Видео", systemImage: "square.grid.2x2.fill")
+                        .foregroundStyle(.white)
+                    Spacer()
+                    Image(systemName: "lock.fill").foregroundStyle(.white.opacity(0.4))
+                }
+                .font(.subheadline.bold()).padding(.vertical, 8)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 3) {
+                    ForEach(0..<6) { _ in
+                        Rectangle().fill(Color.white.opacity(0.055))
+                            .aspectRatio(0.72, contentMode: .fit)
+                            .overlay(Image(systemName: "play.rectangle").foregroundStyle(.white.opacity(0.18)))
+                    }
+                }
+                VStack(spacing: 0) {
+                    NavigationLink { AppleTokSettingsView() } label: {
+                        settingsRow("Настройки AppleTok", symbol: "slider.horizontal.3")
+                    }
+                    Divider().overlay(Color.white.opacity(0.08))
+                    NavigationLink { TikTokSettingsView() } label: {
+                        settingsRow("Настройки TikTok", symbol: "music.note")
+                    }
+                }
+                .padding(.horizontal, 14)
+                .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
             }
+            .padding(18)
         }
-        .navigationTitle("Профиль")
+        .foregroundStyle(.white)
+        .background(Color(red: 0.035, green: 0.04, blue: 0.055).ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func profileStat(_ value: String, label: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value).font(.title3.bold())
+            Text(label).font(.caption).foregroundStyle(.white.opacity(0.5))
+        }.frame(maxWidth: .infinity)
+    }
+
+    private func settingsRow(_ title: String, symbol: String) -> some View {
+        HStack {
+            Label(title, systemImage: symbol).foregroundStyle(.white)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.white.opacity(0.35))
+        }.padding(.vertical, 15).contentShape(Rectangle())
     }
 }
 
