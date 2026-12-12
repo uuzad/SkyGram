@@ -1,0 +1,19 @@
+# Xcode
+.DS_Store
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# Swift / tooling
+.swiftpm/
+.build/
+.swiftlint.yml.local
+
+# Signing / secrets
+*.p12
+*.mobileprovision
+.env
+.env.*
+Secrets/
