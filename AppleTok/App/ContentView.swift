@@ -1,5 +1,23 @@
 import SwiftUI
 import AVKit
+import PhotosUI
+import UniformTypeIdentifiers
+
+private struct PickedVideoFile: Transferable {
+    let url: URL
+
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .movie) { received in
+            let manager = FileManager.default
+            let documents = manager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            let folder = documents.appendingPathComponent("AppleTokVideos", isDirectory: true)
+            try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            let destination = folder.appendingPathComponent(UUID().uuidString + ".mov")
+            try manager.copyItem(at: received.file, to: destination)
+            return PickedVideoFile(url: destination)
+        }
+    }
+}
 
 private enum AppTab: Hashable {
     case home, search, create, inbox, profile
@@ -295,22 +313,110 @@ private struct SearchView: View {
 
 private struct CreateView: View {
     @AppStorage("appleTokDesign") private var designName = AppDesign.tiktok.rawValue
+    @State private var selectedItem: PhotosPickerItem?
+    @State private var videoURL: URL?
+    @State private var caption = ""
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+    @State private var savedMessage = false
+
     private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
 
     var body: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "plus.square.dashed")
-                .font(.system(size: 58))
-                .foregroundStyle(accent)
+        VStack(spacing: 18) {
+            if let videoURL {
+                VideoPlayer(player: AVPlayer(url: videoURL))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 360)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal)
+            } else {
+                Image(systemName: "video.badge.plus")
+                    .font(.system(size: 64))
+                    .foregroundStyle(accent)
+                    .frame(height: 180)
+            }
+
             Text("Создать публикацию")
                 .font(.title2.bold())
-            Text("Здесь появится выбор и загрузка видео.")
-                .foregroundStyle(.secondary)
+
+            PhotosPicker(selection: $selectedItem, matching: .videos, photoLibrary: .shared()) {
+                Label(videoURL == nil ? "Выбрать видео из галереи" : "Выбрать другое видео",
+                      systemImage: "photo.on.rectangle.angled")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(accent)
+                    .foregroundStyle(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+            .padding(.horizontal)
+
+            if isLoading {
+                ProgressView("Импортируем видео…")
+            }
+
+            if videoURL != nil {
+                TextField("Описание видео", text: $caption, axis: .vertical)
+                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(2...4)
+                    .padding(.horizontal)
+
+                Label("Видео скопировано в папку AppleTokVideos на устройстве.",
+                      systemImage: "checkmark.circle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+
+                if savedMessage {
+                    Text("Видео подготовлено в AppleTok. Публикация в интернете пока не подключена.")
+                        .font(.footnote)
+                        .foregroundStyle(.green)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+                }
+
+                Button {
+                    savedMessage = true
+                } label: {
+                    Text("Сохранить")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding()
+                        .background(accent)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                }
+                .padding(.horizontal)
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .padding(.horizontal)
+            }
+
             Spacer()
         }
-        .frame(maxWidth: .infinity)
+        .padding(.top, 24)
         .navigationTitle("Создать")
+        .task(id: selectedItem) {
+            guard let selectedItem else { return }
+            isLoading = true
+            errorMessage = nil
+            savedMessage = false
+            defer { isLoading = false }
+            do {
+                if let imported = try await selectedItem.loadTransferable(type: PickedVideoFile.self) {
+                    videoURL = imported.url
+                } else {
+                    errorMessage = "Не удалось получить видео из галереи."
+                }
+            } catch {
+                errorMessage = "Ошибка импорта видео: \\(error.localizedDescription)"
+            }
+        }
     }
 }
 
