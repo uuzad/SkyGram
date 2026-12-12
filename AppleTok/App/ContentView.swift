@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 
 private enum AppTab: Hashable {
     case home, search, create, inbox, profile
@@ -85,28 +86,184 @@ struct ContentView: View {
     }
 }
 
+private struct DemoVideo: Identifiable {
+    let id: Int
+    let author: String
+    let caption: String
+    let music: String
+    let likes: String
+    let videoURL: URL
+
+    static let samples: [DemoVideo] = [
+        DemoVideo(
+            id: 1,
+            author: "@appletok",
+            caption: "Добро пожаловать в AppleTok! Это демонстрационная лента. ✨",
+            music: "Оригинальный звук — AppleTok",
+            likes: "1 204",
+            videoURL: URL(string: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4")!
+        ),
+        DemoVideo(
+            id: 2,
+            author: "@demo_creator",
+            caption: "Здесь будут появляться новые короткие видео.",
+            music: "Оригинальный звук — demo_creator",
+            likes: "856",
+            videoURL: URL(string: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4")!
+        ),
+        DemoVideo(
+            id: 3,
+            author: "@apple_tok",
+            caption: "Следующий шаг — загрузка собственных роликов.",
+            music: "Оригинальный звук — AppleTok",
+            likes: "2 031",
+            videoURL: URL(string: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4")!
+        )
+    ]
+}
+
 private struct HomeView: View {
     @AppStorage("appleTokDesign") private var designName = AppDesign.tiktok.rawValue
+    @State private var selectedFeed = "Для вас"
     private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Image(systemName: "play.rectangle.fill")
-                .font(.system(size: 64))
-                .foregroundStyle(accent)
-            Text("AppleTok")
-                .font(.largeTitle.bold())
-            Text("Твоя лента начинается здесь")
+        GeometryReader { geometry in
+            ZStack(alignment: .top) {
+                Color.black.ignoresSafeArea()
+
+                ScrollView(.vertical) {
+                    LazyVStack(spacing: 0) {
+                        ForEach(DemoVideo.samples) { video in
+                            VideoFeedCard(video: video)
+                                .frame(height: geometry.size.height)
+                                .containerRelativeFrame(.vertical)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+
+                HStack(spacing: 22) {
+                    Text("Подписки")
+                        .foregroundStyle(selectedFeed == "Подписки" ? .white : .white.opacity(0.65))
+                        .onTapGesture { selectedFeed = "Подписки" }
+                    Text("Для вас")
+                        .fontWeight(.bold)
+                        .foregroundStyle(selectedFeed == "Для вас" ? .white : .white.opacity(0.65))
+                        .onTapGesture { selectedFeed = "Для вас" }
+                }
                 .font(.headline)
-            Text("Видео и рекомендации появятся после подключения источника контента.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 32)
-            Spacer()
+                .padding(.top, 12)
+                .shadow(color: .black.opacity(0.6), radius: 5)
+            }
+            .ignoresSafeArea(edges: .top)
         }
-        .frame(maxWidth: .infinity)
-        .navigationTitle("Для вас")
+        .background(Color.black)
+        .toolbar(.hidden, for: .navigationBar)
+    }
+}
+
+private struct VideoFeedCard: View {
+    let video: DemoVideo
+    @AppStorage("appleTokAutoplay") private var autoplayEnabled = true
+    @State private var player: AVPlayer?
+    @State private var isLiked = false
+    @State private var isFollowing = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color.black
+
+                if let player {
+                    VideoPlayer(player: player)
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                } else {
+                    VStack(spacing: 12) {
+                        Image(systemName: "play.rectangle.fill")
+                            .font(.system(size: 54))
+                        Text("Загрузка видео…")
+                            .font(.subheadline)
+                    }
+                    .foregroundStyle(.white.opacity(0.8))
+                }
+
+                LinearGradient(
+                    colors: [.clear, .black.opacity(0.08), .black.opacity(0.72)],
+                    startPoint: .center,
+                    endPoint: .bottom
+                )
+                .allowsHitTesting(false)
+
+                HStack(alignment: .bottom, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 8) {
+                            Text(video.author).font(.headline)
+                            Button(isFollowing ? "Вы подписаны" : "Подписаться") {
+                                isFollowing.toggle()
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.white.opacity(0.22))
+                            .clipShape(Capsule())
+                        }
+                        Text(video.caption)
+                            .font(.subheadline)
+                            .lineLimit(3)
+                        Label(video.music, systemImage: "music.note")
+                            .font(.caption)
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(.white)
+
+                    Spacer(minLength: 0)
+
+                    VStack(spacing: 22) {
+                        feedAction("heart.fill", title: isLiked ? "Нравится" : video.likes, color: isLiked ? .pink : .white) {
+                            isLiked.toggle()
+                        }
+                        feedAction("bubble.right.fill", title: "Коммент.", color: .white) {}
+                        feedAction("bookmark.fill", title: "Избранное", color: .white) {}
+                        feedAction("arrowshape.turn.up.right.fill", title: "Поделиться", color: .white) {}
+                    }
+                    .padding(.bottom, 8)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 28)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+            .onAppear {
+                let newPlayer = AVPlayer(url: video.videoURL)
+                player = newPlayer
+                if autoplayEnabled { newPlayer.play() }
+            }
+            .onDisappear {
+                player?.pause()
+            }
+        }
+        .background(Color.black)
+    }
+
+    private func feedAction(
+        _ symbol: String,
+        title: String,
+        color: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 27, weight: .semibold))
+                    .foregroundStyle(color)
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }
 
