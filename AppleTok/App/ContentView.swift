@@ -137,7 +137,6 @@ private struct HomeView: View {
                         ForEach(DemoVideo.samples) { video in
                             VideoFeedCard(video: video)
                                 .frame(height: geometry.size.height)
-                                .containerRelativeFrame(.vertical)
                         }
                     }
                 }
