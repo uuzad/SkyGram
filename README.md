@@ -1,31 +1,30 @@
-# SkyGram
+# AppleTok
 
-Неофициальный клиент Telegram для iOS на базе открытого исходного кода Telegram.
+AppleTok is an independent iOS app project. The GitHub repository is temporarily named **SkyGram** and will be renamed later.
 
-## Статус
+## Current status
 
-Проект создан. Разработка ещё не началась.
+The starter SwiftUI app and an automated unsigned IPA build workflow are being prepared. This repository does not contain TikTok's proprietary source code or private APIs.
 
-## Цели
+## Build artifact
 
-- Собрать собственный iOS-клиент с отдельным названием и оформлением.
-- Сохранять совместимость с инфраструктурой Telegram.
-- Добавлять только функции, которые можно корректно реализовать на iOS и которые не нарушают лицензии исходных компонентов.
+After the GitHub Actions workflow completes, download the `AppleTok-unsigned-ipa` artifact from the workflow run. The IPA is unsigned and must be signed with a compatible certificate/install method before it can run on a device.
 
-## Важно
+## Project structure
 
-SkyGram — независимый неофициальный проект и не является продуктом Telegram. Товарные знаки и авторские права соответствующих правообладателей сохраняются.
+- `AppleTok/App/AppleTokApp.swift` — app entry point
+- `AppleTok/App/ContentView.swift` — starter interface
+- `project.yml` — XcodeGen project definition
+- `.github/workflows/ios-build.yml` — automated iOS build
 
-Перед включением стороннего кода необходимо проверить его лицензию и выполнить требования об указании авторства, сохранении уведомлений и раскрытии исходников, если они применимы.
+## Build locally
 
-## План работ
+Requires macOS, Xcode, and XcodeGen:
 
-1. Проверить лицензию и актуальные инструкции сборки Telegram-iOS.
-2. Подготовить окружение сборки на macOS через GitHub Actions.
-3. Добавить базовые изменения интерфейса под SkyGram.
-4. Настроить сборку и проверку IPA.
-5. Постепенно добавлять и тестировать функции.
-
-## Сборка
-
-Инструкции по сборке будут добавлены после проверки актуальных требований исходного проекта.
+```sh
+xcodegen generate
+xcodebuild -project AppleTok.xcodeproj -scheme AppleTok -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+mkdir -p Payload
+cp -R build/Build/Products/Release-iphoneos/AppleTok.app Payload/
+(cd Payload/.. && /usr/bin/zip -r AppleTok-unsigned.ipa Payload)
+```
