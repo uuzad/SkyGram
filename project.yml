@@ -1,0 +1,20 @@
+name: AppleTok
+options:
+  bundleIdPrefix: com.uuzad
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  AppleTok:
+    type: application
+    platform: iOS
+    sources:
+      - path: AppleTok/App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.uuzad.appletok
+        PRODUCT_NAME: AppleTok
+        INFOPLIST_KEY_CFBundleDisplayName: AppleTok
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
