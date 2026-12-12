@@ -160,11 +160,21 @@ private struct CreateView: View {
 
 private struct InboxView: View {
     var body: some View {
-        ContentUnavailableView(
-            "Пока нет уведомлений",
-            systemImage: "tray",
-            description: Text("Новые уведомления будут отображаться здесь.")
-        )
+        VStack(spacing: 12) {
+            Spacer()
+            Image(systemName: "tray")
+                .font(.system(size: 48))
+                .foregroundStyle(.secondary)
+            Text("Пока нет уведомлений")
+                .font(.title3.bold())
+            Text("Новые уведомления будут отображаться здесь.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 28)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
         .navigationTitle("Входящие")
     }
 }
