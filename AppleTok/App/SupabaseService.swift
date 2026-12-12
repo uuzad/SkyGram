@@ -60,7 +60,7 @@ enum AppleTokVideoService {
         }
 
         let fileName = UUID().uuidString + ".mov"
-        let path = "\(session.user.id.uuidString)/\(fileName)"
+        let path = "\(session.user.id.uuidString.lowercased())/\(fileName)"
         let fileData = try Data(contentsOf: fileURL)
 
         _ = try await AppleTokBackend.client.storage
