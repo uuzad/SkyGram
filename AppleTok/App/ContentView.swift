@@ -128,70 +128,62 @@ struct ContentView: View {
     }
 }
 
-private struct DemoVideo: Identifiable {
-    let id: Int
-    let author: String
-    let caption: String
-    let music: String
-    let likes: String
-    let videoURL: URL
-
-    static let samples: [DemoVideo] = [
-        DemoVideo(
-            id: 1,
-            author: "@appletok",
-            caption: "Добро пожаловать в AppleTok! Это демонстрационная лента. ✨",
-            music: "Оригинальный звук — AppleTok",
-            likes: "1 204",
-            videoURL: URL(string: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4")!
-        ),
-        DemoVideo(
-            id: 2,
-            author: "@demo_creator",
-            caption: "Здесь будут появляться новые короткие видео.",
-            music: "Оригинальный звук — demo_creator",
-            likes: "856",
-            videoURL: URL(string: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4")!
-        ),
-        DemoVideo(
-            id: 3,
-            author: "@apple_tok",
-            caption: "Следующий шаг — загрузка собственных роликов.",
-            music: "Оригинальный звук — AppleTok",
-            likes: "2 031",
-            videoURL: URL(string: "https://storage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4")!
-        )
-    ]
-}
-
 private struct HomeView: View {
-    @AppStorage("appleTokDesign") private var designName = AppDesign.tiktok.rawValue
-    @State private var selectedFeed = "Для вас"
-    private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
+    @State private var videos: [AppleTokVideo] = []
+    @State private var isLoading = false
+    @State private var errorMessage: String?
 
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .top) {
                 Color.black.ignoresSafeArea()
 
-                ScrollView(.vertical) {
-                    LazyVStack(spacing: 0) {
-                        ForEach(DemoVideo.samples) { video in
-                            VideoFeedCard(video: video)
-                                .frame(height: geometry.size.height)
+                if videos.isEmpty {
+                    VStack(spacing: 14) {
+                        if isLoading {
+                            ProgressView().tint(.white)
+                            Text("Загружаем публикации…")
+                        } else {
+                            Image(systemName: "video.slash")
+                                .font(.system(size: 48))
+                            Text("Пока нет видео")
+                                .font(.title2.bold())
+                            Text("Опубликуй первый ролик — он появится здесь и будет доступен другим пользователям AppleTok.")
+                                .font(.subheadline)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(.white.opacity(0.65))
+                                .padding(.horizontal, 30)
+                            Button("Обновить ленту") {
+                                Task { await loadVideos() }
+                            }
+                            .padding(.top, 6)
+                        }
+
+                        if let errorMessage {
+                            Text(errorMessage)
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 24)
                         }
                     }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(.vertical) {
+                        LazyVStack(spacing: 0) {
+                            ForEach(videos) { video in
+                                VideoFeedCard(video: video)
+                                    .frame(height: geometry.size.height)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
 
                 HStack(spacing: 22) {
-                    Text("Подписки")
-                        .foregroundStyle(selectedFeed == "Подписки" ? .white : .white.opacity(0.65))
-                        .onTapGesture { selectedFeed = "Подписки" }
-                    Text("Для вас")
-                        .fontWeight(.bold)
-                        .foregroundStyle(selectedFeed == "Для вас" ? .white : .white.opacity(0.65))
-                        .onTapGesture { selectedFeed = "Для вас" }
+                    Text("Подписки").foregroundStyle(.white.opacity(0.65))
+                    Text("Для вас").fontWeight(.bold).foregroundStyle(.white)
                 }
                 .font(.headline)
                 .padding(.top, 12)
@@ -201,11 +193,24 @@ private struct HomeView: View {
         }
         .background(Color.black)
         .toolbar(.hidden, for: .navigationBar)
+        .task { await loadVideos() }
+    }
+
+    @MainActor
+    private func loadVideos() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            videos = try await AppleTokVideoService.fetchPublished()
+        } catch {
+            errorMessage = "Не удалось загрузить ленту: \\(error.localizedDescription)"
+        }
     }
 }
 
 private struct VideoFeedCard: View {
-    let video: DemoVideo
+    let video: AppleTokVideo
     @AppStorage("appleTokAutoplay") private var autoplayEnabled = true
     @State private var player: AVPlayer?
     @State private var isLiked = false
@@ -221,13 +226,7 @@ private struct VideoFeedCard: View {
                         .frame(width: proxy.size.width, height: proxy.size.height)
                         .clipped()
                 } else {
-                    VStack(spacing: 12) {
-                        Image(systemName: "play.rectangle.fill")
-                            .font(.system(size: 54))
-                        Text("Загрузка видео…")
-                            .font(.subheadline)
-                    }
-                    .foregroundStyle(.white.opacity(0.8))
+                    ProgressView("Загрузка видео…").tint(.white).foregroundStyle(.white)
                 }
 
                 LinearGradient(
@@ -250,19 +249,18 @@ private struct VideoFeedCard: View {
                             .background(Color.white.opacity(0.22))
                             .clipShape(Capsule())
                         }
-                        Text(video.caption)
-                            .font(.subheadline)
-                            .lineLimit(3)
-                        Label(video.music, systemImage: "music.note")
+                        if !video.caption.isEmpty {
+                            Text(video.caption).font(.subheadline).lineLimit(3)
+                        }
+                        Label("Оригинальный звук", systemImage: "music.note")
                             .font(.caption)
-                            .lineLimit(1)
                     }
                     .foregroundStyle(.white)
 
                     Spacer(minLength: 0)
 
                     VStack(spacing: 22) {
-                        feedAction("heart.fill", title: isLiked ? "Нравится" : video.likes, color: isLiked ? .pink : .white) {
+                        feedAction("heart.fill", title: isLiked ? "Нравится" : "Нравится", color: isLiked ? .pink : .white) {
                             isLiked.toggle()
                         }
                         feedAction("bubble.right.fill", title: "Коммент.", color: .white) {}
@@ -281,9 +279,7 @@ private struct VideoFeedCard: View {
                 player = newPlayer
                 if autoplayEnabled { newPlayer.play() }
             }
-            .onDisappear {
-                player?.pause()
-            }
+            .onDisappear { player?.pause() }
         }
         .background(Color.black)
     }
@@ -368,8 +364,9 @@ private struct CreateView: View {
     @State private var videoURL: URL?
     @State private var caption = ""
     @State private var isLoading = false
+    @State private var isPublishing = false
     @State private var errorMessage: String?
-    @State private var savedMessage = false
+    @State private var publishedMessage: String?
     private var accent: Color { (AppDesign(rawValue: designName) ?? .tiktok).accent }
 
     var body: some View {
@@ -377,7 +374,7 @@ private struct CreateView: View {
             VStack(alignment: .leading, spacing: 20) {
                 Text("Новая публикация")
                     .font(.system(size: 31, weight: .bold, design: .rounded))
-                Text("Поделись моментом с миром.")
+                Text("Выбери видео и опубликуй его в общей ленте AppleTok.")
                     .foregroundStyle(.white.opacity(0.55))
 
                 Group {
@@ -389,9 +386,8 @@ private struct CreateView: View {
                         VStack(spacing: 14) {
                             Image(systemName: "video.badge.plus")
                                 .font(.system(size: 48, weight: .light))
-                            Text("Выбери видео из галереи")
-                                .font(.headline)
-                            Text("MP4, MOV и другие поддерживаемые форматы")
+                            Text("Выбери видео из галереи").font(.headline)
+                            Text("Пока принимаются ролики до 50 МБ")
                                 .font(.caption).foregroundStyle(.white.opacity(0.48))
                         }
                         .foregroundStyle(.white.opacity(0.85))
@@ -409,6 +405,7 @@ private struct CreateView: View {
                 }
 
                 if isLoading { ProgressView("Импортируем видео…").tint(accent) }
+
                 if videoURL != nil {
                     VStack(alignment: .leading, spacing: 9) {
                         Text("Описание").font(.headline)
@@ -417,17 +414,25 @@ private struct CreateView: View {
                             .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
                             .foregroundStyle(.white)
                     }
-                    Button { savedMessage = true } label: {
-                        Text("Сохранить черновик")
-                            .font(.headline).frame(maxWidth: .infinity).padding(16)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 15))
-                            .foregroundStyle(.black)
+
+                    Button {
+                        Task { await publishVideo() }
+                    } label: {
+                        HStack {
+                            if isPublishing { ProgressView().tint(.black) }
+                            Text(isPublishing ? "Публикуем…" : "Опубликовать")
+                        }
+                        .font(.headline).frame(maxWidth: .infinity).padding(16)
+                        .background(Color.white, in: RoundedRectangle(cornerRadius: 15))
+                        .foregroundStyle(.black)
                     }
-                    if savedMessage {
-                        Text("Видео подготовлено локально. Онлайн-публикация ещё не подключена.")
-                            .font(.footnote).foregroundStyle(.green)
+                    .disabled(isPublishing || isLoading)
+
+                    if let publishedMessage {
+                        Text(publishedMessage).font(.footnote).foregroundStyle(.green)
                     }
                 }
+
                 if let errorMessage {
                     Text(errorMessage).font(.footnote).foregroundStyle(.red)
                 }
@@ -438,13 +443,34 @@ private struct CreateView: View {
         .background(Color(red: 0.035, green: 0.04, blue: 0.055).ignoresSafeArea())
         .task(id: selectedItem) {
             guard let selectedItem else { return }
-            isLoading = true; errorMessage = nil; savedMessage = false
+            isLoading = true
+            errorMessage = nil
+            publishedMessage = nil
             defer { isLoading = false }
             do {
                 if let imported = try await selectedItem.loadTransferable(type: PickedVideoFile.self) {
                     videoURL = imported.url
-                } else { errorMessage = "Не удалось получить видео из галереи." }
-            } catch { errorMessage = "Ошибка импорта видео: \\(error.localizedDescription)" }
+                } else {
+                    errorMessage = "Не удалось получить видео из галереи."
+                }
+            } catch {
+                errorMessage = "Ошибка импорта видео: \\(error.localizedDescription)"
+            }
+        }
+    }
+
+    @MainActor
+    private func publishVideo() async {
+        guard let videoURL else { return }
+        isPublishing = true
+        errorMessage = nil
+        publishedMessage = nil
+        defer { isPublishing = false }
+        do {
+            try await AppleTokVideoService.publish(fileURL: videoURL, caption: caption)
+            publishedMessage = "Опубликовано! Видео сохранено в облаке и появится в общей ленте."
+        } catch {
+            errorMessage = "Не удалось опубликовать видео: \\(error.localizedDescription)"
         }
     }
 }
